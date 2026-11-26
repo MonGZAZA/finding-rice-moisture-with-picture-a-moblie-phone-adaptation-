@@ -1,1 +1,3 @@
 assets/models/*.ptl filter=lfs diff=lfs merge=lfs -text
+datasets/segmentation/raw/** filter=lfs diff=lfs merge=lfs -text
+datasets/segmentation/images/** filter=lfs diff=lfs merge=lfs -text
