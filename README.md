@@ -1,4 +1,4 @@
-# MoistureMate — Mobile Rice Paddy Moisture Estimator
+# MoistureMate — Rice-Paddy Segmentation & Mobile Moisture Estimation
 
 [![IEEE Xplore](https://img.shields.io/badge/IEEE%20Xplore-iSAI--NLP%202025-00629B?logo=ieee&logoColor=white)](https://ieeexplore.ieee.org/document/11320486)
 [![Flutter](https://img.shields.io/badge/Flutter-3.29%2B-02569B?logo=flutter&logoColor=white)](pubspec.yaml)
@@ -13,13 +13,33 @@ Mobile phone adaptation (iOS & Android) of our non-destructive rice paddy moistu
 
 ---
 
+## Custom segmentation model
+
+The project includes a **custom rice-paddy segmentation model**, trained specifically
+for this application. It selects foreground before the app extracts green-pixel
+color features and estimates moisture. The segmentation mask and the moisture
+regression are separate stages.
+
+- **Deployable model:** [`assets/models/deeplabv3_singlechan.ptl`](assets/models/deeplabv3_singlechan.ptl), tracked with Git LFS.
+- **Model card:** [runtime contract, normalization, mask threshold, and limitations](assets/models/README.md).
+- **Segmentation collection:** [original photos/videos and images extracted every 30 frames](datasets/segmentation/README.md), with a [source and checksum manifest](datasets/segmentation/manifest.json).
+- **App integration:** [`SegmentationService`](lib/services/segmentation_service.dart) produces the mask; [`VisionService`](lib/services/vision_service.dart) applies it to color analysis.
+
+If segmentation fails or yields an unusable mask, the current app falls back to
+unmasked green-pixel analysis. A successful moisture result alone does not prove
+that the segmentation model was used (`usedSegmentation` reports that distinction).
+The paper's research regression metrics do not validate this mobile pipeline or
+measure segmentation quality.
+
+---
+
 ## Features
 
 - **Three Measurement Modes:**
   - **Take a Photo** — capture paddy photos directly via the device camera.
   - **Pick from Gallery** — analyze existing rice paddy images from photo storage.
   - **Real-Time Meter** — live camera stream with torch toggle showing continuous moisture (%) and estimated paddy price (฿/ton).
-- **On-Device DeepLabV3 Segmentation (`SegmentationService`):** Runs PyTorch Mobile segmentation (`256×256`, ImageNet-normalized) off the main UI isolate with automatic timeout and unmasked fallback.
+- **Custom On-Device Rice-Paddy Segmentation (`SegmentationService`):** Runs PyTorch Mobile segmentation (`256×256`, ImageNet-normalized) off the main UI isolate with automatic timeout and unmasked fallback.
 - **Simplified Mobile Color Model (`VisionService`):** Fast off-isolate HSV green-grain filtering (`H ∈ [25°, 85°], S ≥ 0.2, V ≥ 0.2`) and D65 CIELAB regression (`moisture = 38.610 − 0.487·L* − 0.978·a* + 0.270·b*`).
 - **Selling Price Estimation & History:** Animated moisture gauge, Thai paddy price estimator (`9,500 ฿/ton` base with `1.5%` moisture-shrink deduction above `12%`), and persistent local measurement log via **Hive**.
 
@@ -29,7 +49,7 @@ Mobile phone adaptation (iOS & Android) of our non-destructive rice paddy moistu
 
 ```mermaid
 flowchart LR
-    A["Camera / Gallery Image"] --> B["DeepLabV3 Segmentation<br/>(256×256 ImageNet, PyTorch Mobile)"]
+    A["Camera / Gallery Image"] --> B["Custom Rice-Paddy Segmentation<br/>(DeepLabV3, PyTorch Mobile)"]
     A --> C["Downscale ≤512 px<br/>(Isolate via compute)"]
     B -->|Mask ≥ 128| C
     C --> D["HSV Green Filter<br/>H ∈ [25°, 85°], S ≥ 0.2, V ≥ 0.2"]
@@ -64,7 +84,9 @@ moisturemate/
 │   └── vision_service_test.dart           # Unit tests for CIELAB regression & mask filtering
 ├── assets/
 │   ├── images/                            # UI background & sample paddy photos
-│   └── models/                            # Place deeplabv3_singlechan.ptl here (gitignored)
+│   └── models/                            # Custom segmentation weights (Git LFS) + model card
+├── datasets/segmentation/                  # Raw collection by day + provenance manifest (Git LFS media)
+├── tools/                                 # Reproducible Drive dataset importer
 └── pubspec.yaml
 ```
 
@@ -73,7 +95,19 @@ moisturemate/
 ## Getting Started
 
 ### 1. Model Weights (`deeplabv3_singlechan.ptl`)
-Due to GitHub's 100 MB single-file limit, the 158 MB DeepLabV3 PyTorch Mobile weights (`assets/models/deeplabv3_singlechan.ptl`) are excluded from Git (download from GitHub Releases if hosted there, or place your exported `.ptl` model at `assets/models/deeplabv3_singlechan.ptl`). If the model file is absent or times out, `VisionService` falls back gracefully to unmasked green-pixel analysis.
+The custom segmentation weights are included through **Git LFS**, along with the
+raw dataset media. Retrieve the actual binaries before building:
+
+```bash
+git lfs install
+git lfs pull
+```
+
+The model must exist at `assets/models/deeplabv3_singlechan.ptl` (158,346,933 bytes),
+not just as a small LFS pointer. See the [model card](assets/models/README.md).
+Flutter declares this model as an asset, so retrieve it before building; the
+runtime fallback handles inference failures, not missing build-time assets.
+Dataset media stays outside `assets/` and is not bundled in the app.
 
 ### 2. Install Dependencies & Run Checks
 ```bash
@@ -110,6 +144,3 @@ If you use this application or our research, please cite:
 ## Acknowledgments
 
 We thank **Mr. Jirakoon Erbim** (Department of Mathematics, Princess Chulabhorn Science High School Phetchaburi) for his mentorship and **Mr. Nat Satapanapitakkit** of **Poonsin Thai Ricemill** (Suphanburi, Thailand) for providing the rice paddy samples.
-
-## Model
-The DeepLabV3 segmentation model (`deeplabv3_singlechan.ptl`) is tracked with Git LFS under `assets/models/`.
