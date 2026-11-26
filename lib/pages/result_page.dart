@@ -21,7 +21,9 @@ Future<String> saveImagePermanently(File tempImage) async {
   }
   final segments = tempImage.uri.pathSegments;
   final fileName =
-      segments.isNotEmpty ? segments.last : 'img_${DateTime.now().millisecondsSinceEpoch}.png';
+      segments.isNotEmpty
+          ? segments.last
+          : 'img_${DateTime.now().millisecondsSinceEpoch}.png';
   final savedPath = '${imagesDir.path}/$fileName';
   final newImage = await tempImage.copy(savedPath);
   return newImage.path;
@@ -30,10 +32,12 @@ Future<String> saveImagePermanently(File tempImage) async {
 class ResultPage extends StatefulWidget {
   final File segmentedFile;
   final double moisture;
+  final bool usedSegmentation;
 
   const ResultPage({
     required this.segmentedFile,
     required this.moisture,
+    required this.usedSegmentation,
     super.key,
   });
 
@@ -57,9 +61,10 @@ class _ResultPageState extends State<ResultPage>
 
     final gaugeValue = widget.moisture.clamp(0.0, maxValue);
     final target = gaugeValue / maxValue;
-    _needleAnimation = Tween<double>(begin: 0, end: target).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.elasticOut),
-    );
+    _needleAnimation = Tween<double>(
+      begin: 0,
+      end: target,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
 
     Future.delayed(const Duration(milliseconds: 200), () {
       if (!mounted) return;
@@ -76,8 +81,7 @@ class _ResultPageState extends State<ResultPage>
   @override
   Widget build(BuildContext context) {
     const basePrice = 9500.0;
-    final shrink =
-        ((widget.moisture - 12).clamp(0.0, double.infinity)) * 0.015;
+    final shrink = ((widget.moisture - 12).clamp(0.0, double.infinity)) * 0.015;
     final estPrice = basePrice * (1 - shrink);
 
     return Container(
@@ -104,8 +108,10 @@ class _ResultPageState extends State<ResultPage>
               children: [
                 // Display the segmented crop
                 Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
@@ -123,15 +129,17 @@ class _ResultPageState extends State<ResultPage>
                       widget.segmentedFile,
                       width: double.infinity,
                       height: 180,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                     ),
                   ),
                 ),
 
                 // Gauge, moisture, and price
                 Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 8,
+                  ),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Colors.white70,
@@ -147,13 +155,31 @@ class _ResultPageState extends State<ResultPage>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Chip(
+                        avatar: Icon(
+                          widget.usedSegmentation
+                              ? Icons.check_circle
+                              : Icons.error_outline,
+                          color:
+                              widget.usedSegmentation
+                                  ? Colors.teal
+                                  : Colors.orange,
+                        ),
+                        label: Text(
+                          widget.usedSegmentation
+                              ? 'Rice isolated on device'
+                              : 'Rice detection unavailable',
+                        ),
+                      ),
                       AnimatedBuilder(
                         animation: _needleAnimation,
-                        builder: (_, __) => CustomPaint(
-                          size: const Size(300, 160),
-                          painter:
-                              _GradientGaugePainter(_needleAnimation.value),
-                        ),
+                        builder:
+                            (_, __) => CustomPaint(
+                              size: const Size(300, 160),
+                              painter: _GradientGaugePainter(
+                                _needleAnimation.value,
+                              ),
+                            ),
                       ),
                       const SizedBox(height: 24),
                       Text(
@@ -161,12 +187,13 @@ class _ResultPageState extends State<ResultPage>
                         style: TextStyle(
                           fontSize: 42,
                           fontWeight: FontWeight.bold,
-                          foreground: Paint()
-                            ..shader = const LinearGradient(
-                              colors: [Colors.teal, Colors.green],
-                            ).createShader(
-                              const Rect.fromLTWH(0, 0, 200, 0),
-                            ),
+                          foreground:
+                              Paint()
+                                ..shader = const LinearGradient(
+                                  colors: [Colors.teal, Colors.green],
+                                ).createShader(
+                                  const Rect.fromLTWH(0, 0, 200, 0),
+                                ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -214,10 +241,7 @@ class _ResultPageState extends State<ResultPage>
                           ),
                           child: const Text(
                             'Done',
-                            style: TextStyle(
-                              fontSize: 18,
-                              color: Colors.white,
-                            ),
+                            style: TextStyle(fontSize: 18, color: Colors.white),
                           ),
                         ),
                       ),
@@ -246,11 +270,12 @@ class _GradientGaugePainter extends CustomPainter {
     final r = size.width / 2;
     const start = pi, sweep = pi;
 
-    final glowPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [Colors.teal.withValues(alpha: 0.3), Colors.transparent],
-        radius: 0.8,
-      ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: r));
+    final glowPaint =
+        Paint()
+          ..shader = RadialGradient(
+            colors: [Colors.teal.withValues(alpha: 0.3), Colors.transparent],
+            radius: 0.8,
+          ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: r));
     canvas.drawArc(
       Rect.fromCircle(center: Offset(cx, cy), radius: r),
       0,
@@ -259,22 +284,23 @@ class _GradientGaugePainter extends CustomPainter {
       glowPaint,
     );
 
-    final gaugePaint = Paint()
-      ..shader = SweepGradient(
-        startAngle: start,
-        endAngle: start + sweep,
-        tileMode: TileMode.clamp,
-        colors: [
-          Colors.red.shade700,
-          Colors.yellow.shade600,
-          Colors.green.shade500,
-          Colors.yellow.shade600,
-          Colors.red.shade700,
-        ],
-        stops: const [0.0, 0.25, 0.5, 0.75, 1.0],
-      ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: r))
-      ..strokeWidth = 16
-      ..style = PaintingStyle.stroke;
+    final gaugePaint =
+        Paint()
+          ..shader = SweepGradient(
+            startAngle: start,
+            endAngle: start + sweep,
+            tileMode: TileMode.clamp,
+            colors: [
+              Colors.red.shade700,
+              Colors.yellow.shade600,
+              Colors.green.shade500,
+              Colors.yellow.shade600,
+              Colors.red.shade700,
+            ],
+            stops: const [0.0, 0.25, 0.5, 0.75, 1.0],
+          ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: r))
+          ..strokeWidth = 16
+          ..style = PaintingStyle.stroke;
     canvas.drawArc(
       Rect.fromCircle(center: Offset(cx, cy), radius: r),
       start,
@@ -286,10 +312,8 @@ class _GradientGaugePainter extends CustomPainter {
     final tp = TextPainter(textDirection: TextDirection.ltr);
     for (int i = 0; i <= 6; i++) {
       final ang = start + (i / 6) * sweep;
-      final inner =
-          Offset(cx + (r - 16) * cos(ang), cy + (r - 16) * sin(ang));
-      final outer =
-          Offset(cx + (r + 4) * cos(ang), cy + (r + 4) * sin(ang));
+      final inner = Offset(cx + (r - 16) * cos(ang), cy + (r - 16) * sin(ang));
+      final outer = Offset(cx + (r + 4) * cos(ang), cy + (r + 4) * sin(ang));
       canvas.drawLine(
         inner,
         outer,
@@ -310,19 +334,12 @@ class _GradientGaugePainter extends CustomPainter {
     final needleAng = start + t * sweep;
     canvas.drawLine(
       Offset(cx, cy),
-      Offset(
-        cx + (r - 28) * cos(needleAng),
-        cy + (r - 28) * sin(needleAng),
-      ),
+      Offset(cx + (r - 28) * cos(needleAng), cy + (r - 28) * sin(needleAng)),
       Paint()
         ..color = Colors.redAccent
         ..strokeWidth = 4,
     );
-    canvas.drawCircle(
-      Offset(cx, cy),
-      8,
-      Paint()..color = Colors.redAccent,
-    );
+    canvas.drawCircle(Offset(cx, cy), 8, Paint()..color = Colors.redAccent);
   }
 
   @override

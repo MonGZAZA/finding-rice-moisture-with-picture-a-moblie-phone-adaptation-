@@ -96,10 +96,12 @@ class _CaptureImageState extends State<CaptureImage> {
 
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => ResultPage(
-            segmentedFile: result.segmentedFile,
-            moisture: result.moisture,
-          ),
+          builder:
+              (_) => ResultPage(
+                segmentedFile: result.segmentedFile,
+                moisture: result.moisture,
+                usedSegmentation: result.usedSegmentation,
+              ),
         ),
       );
     } catch (e) {
@@ -166,25 +168,28 @@ class _CaptureImageState extends State<CaptureImage> {
                         aspectRatio: 1,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(20),
-                          child: _busy
-                              ? const Center(child: CircularProgressIndicator())
-                              : _capturedFile != null
+                          child:
+                              _busy
+                                  ? const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                  : _capturedFile != null
                                   ? Image.file(
-                                      File(_capturedFile!.path),
-                                      fit: BoxFit.cover,
-                                    )
+                                    File(_capturedFile!.path),
+                                    fit: BoxFit.cover,
+                                  )
                                   : (_controller != null &&
-                                          _controller!.value.isInitialized)
-                                      ? CameraPreview(_controller!)
-                                      : const Center(
-                                          child: Text(
-                                            'Initializing camera...',
-                                            style: TextStyle(
-                                              fontSize: 16,
-                                              color: Colors.black54,
-                                            ),
-                                          ),
-                                        ),
+                                      _controller!.value.isInitialized)
+                                  ? CameraPreview(_controller!)
+                                  : const Center(
+                                    child: Text(
+                                      'Initializing camera...',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        color: Colors.black54,
+                                      ),
+                                    ),
+                                  ),
                         ),
                       ),
                       const SizedBox(height: 32),
@@ -196,8 +201,9 @@ class _CaptureImageState extends State<CaptureImage> {
                               style: ElevatedButton.styleFrom(
                                 foregroundColor: Colors.white,
                                 backgroundColor: Colors.deepPurple,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(18),
                                 ),
@@ -216,15 +222,17 @@ class _CaptureImageState extends State<CaptureImage> {
                           const SizedBox(width: 16),
                           Expanded(
                             child: ElevatedButton(
-                              onPressed: (_capturedFile != null && !_busy)
-                                  ? _continue
-                                  : null,
+                              onPressed:
+                                  (_capturedFile != null && !_busy)
+                                      ? _continue
+                                      : null,
                               style: ElevatedButton.styleFrom(
                                 foregroundColor: Colors.white,
                                 backgroundColor: Colors.teal,
                                 disabledBackgroundColor: Colors.teal.shade200,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(18),
                                 ),

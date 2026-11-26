@@ -63,10 +63,12 @@ class _PickImageState extends State<PickImage> {
 
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => ResultPage(
-            segmentedFile: result.segmentedFile,
-            moisture: result.moisture,
-          ),
+          builder:
+              (_) => ResultPage(
+                segmentedFile: result.segmentedFile,
+                moisture: result.moisture,
+                usedSegmentation: result.usedSegmentation,
+              ),
         ),
       );
     } catch (e) {
@@ -111,8 +113,10 @@ class _PickImageState extends State<PickImage> {
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.deepPurple,
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 14,
+                    horizontal: 20,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -128,19 +132,20 @@ class _PickImageState extends State<PickImage> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: _isLoading
-                        ? const Center(child: CircularProgressIndicator())
-                        : _imageFile != null
+                    child:
+                        _isLoading
+                            ? const Center(child: CircularProgressIndicator())
+                            : _imageFile != null
                             ? Image.file(_imageFile!, fit: BoxFit.cover)
                             : const Center(
-                                child: Text(
-                                  'No image selected.',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.black54,
-                                  ),
+                              child: Text(
+                                'No image selected.',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.black54,
                                 ),
                               ),
+                            ),
                   ),
                 ),
               ),

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
 import 'segmentation_service.dart';
+import 'segmentation_codec.dart';
 
 /// Result returned by [VisionService.analyzeWithSegmentation].
 class MoistureAnalysisResult {
@@ -31,11 +32,13 @@ class _AnalyzeRequest {
   final Uint8List imageBytes;
   final Uint8List? mask256;
   final bool generatePreviewPng;
+  final bool requireSegmentation;
 
   const _AnalyzeRequest({
     required this.imageBytes,
     required this.mask256,
     required this.generatePreviewPng,
+    this.requireSegmentation = true,
   });
 }
 
@@ -58,8 +61,8 @@ class _AnalyzeResponse {
 }
 
 const int _maxAnalysisDimension = 512;
-const int _maskSize = 256;
-const int _maskThreshold = 128;
+const int _maskSize = SegmentationCodec.size;
+const int _maskThreshold = SegmentationCodec.foregroundThreshold;
 const int _minForegroundPixels = 50;
 
 // Simplified 3-feature CIELAB regression: y = c0 + cL*L + cA*a + cB*b
@@ -112,19 +115,16 @@ List<double> _rgbToLab(double r, double g, double b) {
   final y = lr * 0.2126 + lg * 0.7152 + lb * 0.0722;
   final z = (lr * 0.0193 + lg * 0.1192 + lb * 0.9505) / 1.08883;
 
-  double f(double t) => t > 0.008856
-      ? math.pow(t, 1.0 / 3.0).toDouble()
-      : (7.787 * t + 16.0 / 116.0);
+  double f(double t) =>
+      t > 0.008856
+          ? math.pow(t, 1.0 / 3.0).toDouble()
+          : (7.787 * t + 16.0 / 116.0);
 
   final fx = f(x);
   final fy = f(y);
   final fz = f(z);
 
-  return [
-    116.0 * fy - 16.0,
-    500.0 * (fx - fy),
-    200.0 * (fy - fz),
-  ];
+  return [116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)];
 }
 
 _AnalyzeResponse _analyzeIsolate(_AnalyzeRequest req) {
@@ -133,24 +133,30 @@ _AnalyzeResponse _analyzeIsolate(_AnalyzeRequest req) {
     throw Exception('Cannot decode image');
   }
 
-  final maxDim = math.max(decoded.width, decoded.height);
+  final upright = img.bakeOrientation(decoded);
+  final maxDim = math.max(upright.width, upright.height);
   final img.Image work;
   if (maxDim > _maxAnalysisDimension) {
     final scale = _maxAnalysisDimension / maxDim;
     work = img.copyResize(
-      decoded,
-      width: math.max(1, (decoded.width * scale).round()),
-      height: math.max(1, (decoded.height * scale).round()),
+      upright,
+      width: math.max(1, (upright.width * scale).round()),
+      height: math.max(1, (upright.height * scale).round()),
       interpolation: img.Interpolation.average,
     );
   } else {
-    work = decoded;
+    work = upright;
   }
 
   final w = work.width;
   final h = work.height;
   final mask = req.mask256;
   final hasValidMask = mask != null && mask.length == _maskSize * _maskSize;
+  if (req.requireSegmentation && !hasValidMask) {
+    throw const SegmentationException(
+      'Rice detection returned an invalid mask. Please try again.',
+    );
+  }
 
   int fgPixels = 0;
   int fgGreenCount = 0;
@@ -202,9 +208,13 @@ _AnalyzeResponse _analyzeIsolate(_AnalyzeRequest req) {
     }
   }
 
-  final useSeg = hasValidMask &&
-      fgPixels >= _minForegroundPixels &&
-      fgGreenCount > 0;
+  final useSeg =
+      hasValidMask && fgPixels >= _minForegroundPixels && fgGreenCount > 0;
+  if (req.requireSegmentation && !useSeg) {
+    throw const SegmentationException(
+      'Could not isolate enough usable rice grains. Move closer, use even lighting, and try again.',
+    );
+  }
 
   final int finalCount;
   final double sumL, sumA, sumB;
@@ -272,8 +282,7 @@ class VisionService {
   static const double cA = _cA;
   static const double cB = _cB;
 
-  /// Runs DeepLabV3 segmentation (with graceful fallback) followed by off-isolate
-  /// simplified 3-feature CIELAB moisture estimation.
+  /// Requires a valid rice mask before estimating moisture from foreground color.
   static Future<MoistureAnalysisResult> analyzeWithSegmentation(
     File file, {
     bool saveSegmentedPreview = true,
@@ -294,10 +303,9 @@ class VisionService {
     if (saveSegmentedPreview && response.previewPngBytes != null) {
       final previewPath =
           '${Directory.systemTemp.path}/segmented_${DateTime.now().microsecondsSinceEpoch}.png';
-      displayFile = await File(previewPath).writeAsBytes(
-        response.previewPngBytes!,
-        flush: true,
-      );
+      displayFile = await File(
+        previewPath,
+      ).writeAsBytes(response.previewPngBytes!, flush: true);
     }
 
     debugPrint(
@@ -320,14 +328,9 @@ class VisionService {
 
   /// Backward-compatible analyzer returning `[predictedMoisture, avgL, avgA, avgB]`.
   static Future<List<double>> analyze(File file) async {
-    final imageBytes = await file.readAsBytes();
-    final response = await compute(
-      _analyzeIsolate,
-      _AnalyzeRequest(
-        imageBytes: imageBytes,
-        mask256: null,
-        generatePreviewPng: false,
-      ),
+    final response = await analyzeWithSegmentation(
+      file,
+      saveSegmentedPreview: false,
     );
     return [response.moisture, response.avgL, response.avgA, response.avgB];
   }
@@ -336,12 +339,14 @@ class VisionService {
   static List<double> analyzeBytesForTest(
     Uint8List bytes, {
     Uint8List? mask256,
+    bool requireSegmentation = false,
   }) {
     final res = _analyzeIsolate(
       _AnalyzeRequest(
         imageBytes: bytes,
         mask256: mask256,
         generatePreviewPng: false,
+        requireSegmentation: requireSegmentation,
       ),
     );
     return [res.moisture, res.avgL, res.avgA, res.avgB];

@@ -1,0 +1,37 @@
+{
+  "runtime": "1.13.1+cpu",
+  "device": "CPU",
+  "model_sha256": "70c75f0b846d45f1f91ec18c31b7c8e32e24282f92831fb430cb986c5729aeb4",
+  "model_bytes": 158346933,
+  "lite_bytecode_version": 8,
+  "preprocessing": "EXIF upright RGB; PIL bilinear 256x256; CHW float32; ImageNet normalization",
+  "scope": "Artifact loading, tensor contract and non-degenerate outputs; not accuracy, training-normalization provenance or Android/iOS device validation.",
+  "cases": [
+    {
+      "image": "assets/images/sample1.jpg",
+      "image_sha256": "1a8482579ef6a63f36ccfc0f38edf9aaa3667a4215fd6bf53d57b727a9f8f80a",
+      "output_shape": [
+        1,
+        1,
+        256,
+        256
+      ],
+      "foreground_pixels": 1408,
+      "logit_min": -106.94639587402344,
+      "logit_max": 28.88128662109375
+    },
+    {
+      "image": "datasets/segmentation/images/video_frames/IMG_0002_frame_000000.jpg",
+      "image_sha256": "f822b2859e4d959596152f947f62061671e769c6054f59185ed14d53d3a1a8ca",
+      "output_shape": [
+        1,
+        1,
+        256,
+        256
+      ],
+      "foreground_pixels": 172,
+      "logit_min": -4.044394493103027,
+      "logit_max": 0.6031654477119446
+    }
+  ]
+}

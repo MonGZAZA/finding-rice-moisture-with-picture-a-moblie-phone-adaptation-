@@ -66,12 +66,15 @@ def main():
                 cached.setdefault(image["source_video"], []).append(image)
     records = []
     videos = [r for r in source_manifest["files"] if Path(r["path"]).suffix.lower() in (".mov", ".mp4")]
+    stems = [Path(r['path']).stem.lower() for r in videos]
+    if len(stems) != len(set(stems)):
+        raise RuntimeError('Video stems must be unique before extracting into the shared folder')
     for record in videos:
         source = DATASET / record["path"]
         if sha256(source) != record["sha256"]:
             raise RuntimeError(f"Source checksum mismatch: {source}")
         relative = source.relative_to(DATASET / "raw")
-        output_dir = DATASET / "images" / "video_frames" / relative.parent / source.stem
+        output_dir = DATASET / "images" / "video_frames"
         existing = cached.get(record["path"], [])
         reusable = bool(existing) and all(
             image["source_sha256"] == record["sha256"]
@@ -80,6 +83,8 @@ def main():
             for image in existing
         )
         extracted = existing if reusable else extract_video(source, output_dir, args.every, args.ffmpeg, args.ffprobe)
+        for image in extracted:
+            image['source_day'] = record.get('source_day')
         records.extend(extracted)
         print(f"{relative}: {len(extracted)} images", flush=True)
     manifest = {

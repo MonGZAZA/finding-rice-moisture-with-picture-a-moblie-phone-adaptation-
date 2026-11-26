@@ -1,0 +1,17 @@
+name: rice_segmentation
+description: Typed, background PyTorch Lite inference for the rice-paddy mask model.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.7.2
+dependencies:
+  flutter:
+    sdk: flutter
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.moisturemate.rice_segmentation
+        pluginClass: RiceSegmentationPlugin
+      ios:
+        pluginClass: RiceSegmentationPlugin
