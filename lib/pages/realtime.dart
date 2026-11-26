@@ -7,6 +7,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
 import '../services/vision_service.dart';
+import '../services/segmentation_service.dart';
 
 class RealTimePage extends StatefulWidget {
   const RealTimePage({super.key});
@@ -24,6 +25,7 @@ class _RealTimePageState extends State<RealTimePage> {
 
   double? _moisture;
   double? _price;
+  String? _measurementError;
 
   static const double _basePrice = 9500.0;
 
@@ -67,6 +69,7 @@ class _RealTimePageState extends State<RealTimePage> {
     if (!_isCameraInitialized ||
         _controller == null ||
         _isProcessing ||
+        SegmentationService().isProcessing ||
         !_controller!.value.isInitialized) {
       return;
     }
@@ -93,9 +96,20 @@ class _RealTimePageState extends State<RealTimePage> {
       setState(() {
         _moisture = moisture;
         _price = estPrice;
+        _measurementError = null;
       });
-    } catch (_) {
-      // Ignore transient frame errors during live capture.
+    } catch (error) {
+      debugPrint('[Live] Measurement failed: $error');
+      if (mounted) {
+        setState(() {
+          _moisture = null;
+          _price = null;
+          _measurementError =
+              error is SegmentationException
+                  ? error.message
+                  : 'Unable to measure this frame. Adjust the camera and try again.';
+        });
+      }
     } finally {
       if (tempFile != null) {
         try {
@@ -113,9 +127,7 @@ class _RealTimePageState extends State<RealTimePage> {
       return;
     }
     _flashOn = !_flashOn;
-    await _controller!.setFlashMode(
-      _flashOn ? FlashMode.torch : FlashMode.off,
-    );
+    await _controller!.setFlashMode(_flashOn ? FlashMode.torch : FlashMode.off);
     if (!mounted) {
       return;
     }
@@ -132,9 +144,7 @@ class _RealTimePageState extends State<RealTimePage> {
   @override
   Widget build(BuildContext context) {
     if (!_isCameraInitialized || _controller == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final camCtrl = _controller!;
@@ -152,6 +162,22 @@ class _RealTimePageState extends State<RealTimePage> {
       body: Stack(
         children: [
           CameraPreview(camCtrl),
+          Positioned(
+            top: 16,
+            left: 16,
+            right: 16,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  _measurementError ??
+                      (_moisture == null
+                          ? 'Detecting rice…'
+                          : 'Rice isolated on device'),
+                ),
+              ),
+            ),
+          ),
           Positioned(
             bottom: 24,
             left: 24,
@@ -173,11 +199,7 @@ class _RealTimePageState extends State<RealTimePage> {
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.opacity,
-                          size: 32,
-                          color: Colors.teal,
-                        ),
+                        const Icon(Icons.opacity, size: 32, color: Colors.teal),
                         const SizedBox(height: 8),
                         Text(
                           _moisture != null

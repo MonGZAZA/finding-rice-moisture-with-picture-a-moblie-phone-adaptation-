@@ -1,0 +1,20 @@
+group 'com.moisturemate.rice_segmentation'
+version '1.0'
+
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.7.3' }
+}
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.moisturemate.rice_segmentation'
+    compileSdk 35
+    defaultConfig { minSdk 21 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+repositories { google(); mavenCentral() }
+dependencies { implementation 'org.pytorch:pytorch_android_lite:1.13.1' }

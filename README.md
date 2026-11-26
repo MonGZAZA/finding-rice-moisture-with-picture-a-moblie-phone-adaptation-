@@ -1,146 +1,119 @@
-# MoistureMate — Rice-Paddy Segmentation & Mobile Moisture Estimation
+# MoistureMate
 
-[![IEEE Xplore](https://img.shields.io/badge/IEEE%20Xplore-iSAI--NLP%202025-00629B?logo=ieee&logoColor=white)](https://ieeexplore.ieee.org/document/11320486)
-[![Flutter](https://img.shields.io/badge/Flutter-3.29%2B-02569B?logo=flutter&logoColor=white)](pubspec.yaml)
-[![Dart](https://img.shields.io/badge/Dart-3.7%2B-0175C2?logo=dart&logoColor=white)](pubspec.yaml)
+**Estimate rice-paddy moisture from a phone photo, with rice detection running on the device.**
 
-Mobile phone adaptation (iOS & Android) of our non-destructive rice paddy moisture estimation research:
+Take a photo or select one from the gallery. MoistureMate uses a custom segmentation
+model to separate rice grains from the scene, estimates moisture from their color,
+and shows an indicative paddy price. A camera meter provides repeated measurements,
+and successful photo measurements can be saved to local history.
 
-> **[Developing Prediction Model for Estimating Moisture of Rice Paddy using Correlation Between Color Values of Rice Paddy and Moisture Content](https://ieeexplore.ieee.org/document/11320486)**  
-> *Kirati Pothidang, Ritchanon Bunseng, Waiyawat Suansawan*  
-> Department of Mathematics, Princess Chulabhorn Science High School Phetchaburi, Thailand  
-> Published in *IEEE iSAI-NLP 2025* · [IEEE Xplore](https://ieeexplore.ieee.org/document/11320486) · [Python Research & Dataset Repo](https://github.com/MonGZAZA/Rice-Moisture-Predict-via-Color)
+This repository is the **mobile adaptation**: the phone application, its on-device
+model integration, and the mobile-image collection used by the segmentation project.
+The [original research implementation](https://github.com/MonGZAZA/Rice-Moisture-Predict-via-Color)
+is maintained separately.
 
----
+## What the mobile adaptation adds
 
-## Custom segmentation model
+- **Foreground detection on the phone.** A custom DeepLabV3 single-channel model
+  identifies rice before moisture estimation, rather than assuming a fixed lightbox crop.
+- **Three ways to measure.** Camera capture, gallery selection, and a periodic live
+  camera meter with a torch control. The meter skips captures while inference is busy;
+  it does not claim video-rate predictions.
+- **Consistent phone-image handling.** EXIF rotation is applied before segmentation
+  and color analysis so portrait photos and masks use the same coordinates.
+- **Responsive native inference.** Android and iOS use the TorchScript Lite interpreter
+  on a dedicated serial worker; image preprocessing and color analysis run in Dart isolates.
+- **Visible detection results.** Photo results show the isolated rice preview and a
+  detection status. The live meter clears a failed reading instead of displaying a stale value.
+- **Measurements require detected rice.** Missing weights, incompatible outputs, empty
+  masks, or unusable grain colors produce a retry message. The app does not silently
+  substitute background pixels to produce a moisture reading.
+- **Offline results and local history.** Photos and measurements stay on the device;
+  the measurement pipeline makes no network requests. The price display uses a local
+  illustrative formula, not a live market feed.
 
-The project includes a **custom rice-paddy segmentation model**, trained specifically
-for this application. It selects foreground before the app extracts green-pixel
-color features and estimates moisture. The segmentation mask and the moisture
-regression are separate stages.
-
-- **Deployable model:** [`assets/models/deeplabv3_singlechan.ptl`](assets/models/deeplabv3_singlechan.ptl), tracked with Git LFS.
-- **Model card:** [runtime contract, normalization, mask threshold, and limitations](assets/models/README.md).
-- **Segmentation collection:** [original photos/videos and images extracted every 30 frames](datasets/segmentation/README.md), with a [source and checksum manifest](datasets/segmentation/manifest.json).
-- **App integration:** [`SegmentationService`](lib/services/segmentation_service.dart) produces the mask; [`VisionService`](lib/services/vision_service.dart) applies it to color analysis.
-
-If segmentation fails or yields an unusable mask, the current app falls back to
-unmasked green-pixel analysis. A successful moisture result alone does not prove
-that the segmentation model was used (`usedSegmentation` reports that distinction).
-The paper's research regression metrics do not validate this mobile pipeline or
-measure segmentation quality.
-
----
-
-## Features
-
-- **Three Measurement Modes:**
-  - **Take a Photo** — capture paddy photos directly via the device camera.
-  - **Pick from Gallery** — analyze existing rice paddy images from photo storage.
-  - **Real-Time Meter** — live camera stream with torch toggle showing continuous moisture (%) and estimated paddy price (฿/ton).
-- **Custom On-Device Rice-Paddy Segmentation (`SegmentationService`):** Runs PyTorch Mobile segmentation (`256×256`, ImageNet-normalized) off the main UI isolate with automatic timeout and unmasked fallback.
-- **Simplified Mobile Color Model (`VisionService`):** Fast off-isolate HSV green-grain filtering (`H ∈ [25°, 85°], S ≥ 0.2, V ≥ 0.2`) and D65 CIELAB regression (`moisture = 38.610 − 0.487·L* − 0.978·a* + 0.270·b*`).
-- **Selling Price Estimation & History:** Animated moisture gauge, Thai paddy price estimator (`9,500 ฿/ton` base with `1.5%` moisture-shrink deduction above `12%`), and persistent local measurement log via **Hive**.
-
----
-
-## On-Device Pipeline
+## From photo to result
 
 ```mermaid
 flowchart LR
-    A["Camera / Gallery Image"] --> B["Custom Rice-Paddy Segmentation<br/>(DeepLabV3, PyTorch Mobile)"]
-    A --> C["Downscale ≤512 px<br/>(Isolate via compute)"]
-    B -->|Mask ≥ 128| C
-    C --> D["HSV Green Filter<br/>H ∈ [25°, 85°], S ≥ 0.2, V ≥ 0.2"]
-    D --> E["D65 CIELAB Means<br/>avgL, avgA, avgB"]
-    E --> F["Simplified Regression<br/>38.610 - 0.487L - 0.978a + 0.270b"]
-    F --> G["Moisture (%) & Price (฿/ton)"]
+    A[Camera or gallery photo] --> B[Apply photo orientation]
+    B --> C[Custom rice segmentation on device]
+    C --> D{Usable rice detected?}
+    D -->|Yes| E[Foreground color analysis]
+    E --> F[Moisture estimate and indicative price]
+    F --> G[Preview and optional local history]
+    D -->|No| H[Retry guidance]
 ```
 
----
-
-## Project Structure
+The segmentation network predicts **where rice is**, not moisture itself. After
+masking, the current mobile estimator uses green-pixel filtering and mean CIELAB
+values:
 
 ```text
-moisturemate/
-├── lib/
-│   ├── main.dart                          # App entry, non-blocking model init, Hive setup
-│   ├── models/
-│   │   ├── history_record.dart            # Hive TypeAdapter model for saved measurements
-│   │   └── history_record.g.dart
-│   ├── services/
-│   │   ├── segmentation_service.dart      # PyTorch Mobile DeepLabV3 + isolate pre/postprocess
-│   │   └── vision_service.dart            # Off-isolate HSV/CIELAB feature extraction & regression
-│   └── pages/
-│       ├── home_page.dart                 # Dashboard & reactive Hive history carousel
-│       ├── measure1.dart                  # Measurement mode selector
-│       ├── captureimage.dart              # Camera capture flow
-│       ├── pickimage.dart                 # Gallery picker flow
-│       ├── realtime.dart                  # Real-time moisture & price meter
-│       ├── result_page.dart               # Animated moisture gauge & price output
-│       └── history_page.dart              # Full measurement history list
-├── test/
-│   └── vision_service_test.dart           # Unit tests for CIELAB regression & mask filtering
-├── assets/
-│   ├── images/                            # UI background & sample paddy photos
-│   └── models/                            # Custom segmentation weights (Git LFS) + model card
-├── datasets/segmentation/                  # Raw collection by day + provenance manifest (Git LFS media)
-├── tools/                                 # Reproducible Drive dataset importer
-└── pubspec.yaml
+moisture (%) = 38.610 − 0.487 L* − 0.978 a* + 0.270 b*
 ```
 
----
+This is a prototype estimator. The phone pipeline needs validation against measured
+moisture across cameras, lighting conditions, and rice varieties. The research
+paper's accuracy figures do not establish the accuracy of this mobile implementation.
 
-## Getting Started
+## Run the app
 
-### 1. Model Weights (`deeplabv3_singlechan.ptl`)
-The custom segmentation weights are included through **Git LFS**, along with the
-raw dataset media. Retrieve the actual binaries before building:
+Use Flutter with Dart 3.7.2 or newer, Git LFS, and an Android or iOS development setup.
+Retrieve the model before building; dataset media is not required to run the app:
 
 ```bash
 git lfs install
-git lfs pull
-```
-
-The model must exist at `assets/models/deeplabv3_singlechan.ptl` (158,346,933 bytes),
-not just as a small LFS pointer. See the [model card](assets/models/README.md).
-Flutter declares this model as an asset, so retrieve it before building; the
-runtime fallback handles inference failures, not missing build-time assets.
-Dataset media stays outside `assets/` and is not bundled in the app.
-
-### 2. Install Dependencies & Run Checks
-```bash
+git lfs pull --include="assets/models/*.ptl"
 flutter pub get
-flutter analyze
-flutter test
+flutter run -d <device-id>
 ```
 
-### 3. Run on a Physical Device
-> **Platform Note:** `pytorch_mobile` bundles a device-only `arm64` LibTorch binary for iOS, so iOS runs require a **physical iPhone/iPad** (rather than an Apple Silicon iOS Simulator) or an **Android device**.
+The bundled model must be **158,346,933 bytes**, rather than a small LFS pointer.
+Android packages PyTorch Lite 1.13.1; iOS uses LibTorch-Lite 1.13.0.1. The app includes
+a small [native bridge](packages/rice_segmentation/) for this model instead of the
+old `pytorch_mobile`/LibTorch 1.8 bridge. After changing dependencies, run `pod install`
+in `ios/` on the Mac used for the iOS build. Test deployment on a physical phone;
+simulator/runtime availability depends on the packaged native libraries.
+
+## Check the integration
 
 ```bash
-# Run on a connected iPhone or Android device
-flutter run
+flutter analyze --no-fatal-infos
+flutter test
+flutter test integration_test/segmentation_device_test.dart -d <device-id>
 ```
 
----
+Unit tests cover RGB tensor layout, mask decoding, invalid outputs, native-call
+failures/timeouts, foreground-only color analysis, and photo rotation. The device
+smoke test loads the actual bundled model through the platform bridge and checks
+that a photo is segmented and analyzed. See [verification scope and results](docs/verification/README.md)
+and the [model card](assets/models/README.md).
 
-## Citation
+## Files
 
-If you use this application or our research, please cite:
-
-```bibtex
-@inproceedings{pothidang2025rice,
-  author    = {Pothidang, Kirati and Bunseng, Ritchanon and Suansawan, Waiyawat},
-  title     = {Developing Prediction Model for Estimating Moisture of Rice Paddy using Correlation Between Color Values of Rice Paddy and Moisture Content},
-  booktitle = {Proceedings of the International Joint Symposium on Artificial Intelligence and Natural Language Processing (iSAI-NLP 2025)},
-  year      = {2025},
-  publisher = {IEEE},
-  url       = {https://ieeexplore.ieee.org/document/11320486}
-}
+```text
+lib/pages/                       Camera, gallery, meter, result, and history screens
+lib/services/                    Tensor preparation, model calls, masked color analysis
+packages/rice_segmentation/       Android/iOS Lite interpreter bridge
+assets/models/                   Deployable model and model card
+assets/images/                   App artwork and sample photos
+datasets/segmentation/raw/photos/ Original segmentation photos together
+datasets/segmentation/raw/videos/ Original source videos together
+datasets/segmentation/images/video_frames/ 703 JPEGs extracted every 30 frames
+tools/                           Dataset import, frame extraction, and model audit
+test/                            Automated regression tests
+integration_test/                Actual-device model smoke test
 ```
 
-## Acknowledgments
+The [segmentation collection](datasets/segmentation/README.md) contains **74 original
+photos, 17 videos, and 703 extracted images**. Files are combined by media type;
+original collection days are metadata in the manifests. The source media and
+extracted images are tracked with Git LFS and are kept outside Flutter assets.
+Masks, training code, and training split assignments are not included in that collection.
 
-We thank **Mr. Jirakoon Erbim** (Department of Mathematics, Princess Chulabhorn Science High School Phetchaburi) for his mentorship and **Mr. Nat Satapanapitakkit** of **Poonsin Thai Ricemill** (Suphanburi, Thailand) for providing the rice paddy samples.
+## Research and credits
+
+This adaptation builds on the rice-paddy color/moisture research by Kirati Pothidang,
+Ritchanon Bunseng, and Waiyawat Suansawan. See [research background, citation, and
+acknowledgments](docs/research_background.md).

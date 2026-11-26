@@ -97,8 +97,14 @@ def main():
     if not files:
         raise RuntimeError("Drive returned no files; manifest was not changed")
 
+    destinations = [("videos" if Path(f.path).suffix.lower() in (".mov", ".mp4") else "photos", Path(f.path).name.lower()) for f in files]
+    if len(set(destinations)) != len(destinations):
+        raise RuntimeError("Duplicate source filenames; resolve before importing")
+
     def download(entry):
-        dest = Path(entry.local_path).resolve()
+        original = Path(entry.path)
+        kind = 'videos' if original.suffix.lower() in ('.mov', '.mp4') else 'photos'
+        dest = (raw / kind / original.name).resolve()
         if not dest.is_relative_to(raw.resolve()):
             raise ValueError(f"Unsafe download path: {dest}")
         rel = dest.relative_to(DATASET).as_posix()
@@ -125,7 +131,7 @@ def main():
             header = stream.read(512).lstrip().lower()
         if header.startswith((b"<!doctype html", b"<html")):
             raise RuntimeError(f"Drive returned HTML instead of media: {rel}")
-        record = {"path": rel, "drive_id": entry.id,
+        record = {"path": rel, "source_day": original.parts[0], "drive_id": entry.id,
                   "source_url": f"https://drive.google.com/file/d/{entry.id}/view",
                   "bytes": dest.stat().st_size, "sha256": sha256(dest)}
         print(f"Verified {rel} ({record['bytes']} bytes)", flush=True)
@@ -134,7 +140,7 @@ def main():
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
         records = sorted(pool.map(download, files), key=lambda r: r["path"])
     manifest = {"source_folder": f"https://drive.google.com/drive/folders/{FOLDER_ID}",
-                "description": "Raw segmentation collection; no masks or split assignments supplied.",
+                "description": "Combined raw photos and videos; source collection days retained as metadata.",
                 "file_count": len(records), "total_bytes": sum(r["bytes"] for r in records),
                 "files": records}
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
