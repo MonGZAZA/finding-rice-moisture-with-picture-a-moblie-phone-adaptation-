@@ -56,5 +56,4 @@ macos/build/
 **/XCBuildData/
 
 # Large PyTorch model weights (>100 MB GitHub file limit)
-assets/models/*.ptl
 assets/models/*.pt

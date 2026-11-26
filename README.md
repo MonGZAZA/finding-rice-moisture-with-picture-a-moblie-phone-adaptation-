@@ -110,3 +110,6 @@ If you use this application or our research, please cite:
 ## Acknowledgments
 
 We thank **Mr. Jirakoon Erbim** (Department of Mathematics, Princess Chulabhorn Science High School Phetchaburi) for his mentorship and **Mr. Nat Satapanapitakkit** of **Poonsin Thai Ricemill** (Suphanburi, Thailand) for providing the rice paddy samples.
+
+## Model
+The DeepLabV3 segmentation model (`deeplabv3_singlechan.ptl`) is tracked with Git LFS under `assets/models/`.
