@@ -161,6 +161,19 @@ void main() {
     },
   );
 
+  test('a single usable pixel cannot produce a moisture reading', () {
+    final image = img.Image(width: 64, height: 64);
+    image.setPixelRgb(32, 32, 130, 150, 70);
+    expect(
+      () => VisionService.analyzeBytesForTest(
+        Uint8List.fromList(img.encodePng(image)),
+        mask256: makeCenterMask256(),
+        requireSegmentation: true,
+      ),
+      throwsA(isA<SegmentationException>()),
+    );
+  });
+
   test('EXIF rotation is baked before mapping the mask to color pixels', () {
     final image = img.Image(width: 64, height: 32);
     for (var y = 0; y < 32; y++) {
