@@ -158,7 +158,6 @@ _AnalyzeResponse _analyzeIsolate(_AnalyzeRequest req) {
     );
   }
 
-  int fgPixels = 0;
   int fgGreenCount = 0;
   double fgSumL = 0.0, fgSumA = 0.0, fgSumB = 0.0;
   int minX = w, minY = h, maxX = -1, maxY = -1;
@@ -180,7 +179,6 @@ _AnalyzeResponse _analyzeIsolate(_AnalyzeRequest req) {
         final mx = (x * _maskSize) ~/ w;
         if (mask[maskRowOffset + mx] >= _maskThreshold) {
           isFg = true;
-          fgPixels++;
           if (x < minX) minX = x;
           if (y < minY) minY = y;
           if (x > maxX) maxX = x;
@@ -209,7 +207,7 @@ _AnalyzeResponse _analyzeIsolate(_AnalyzeRequest req) {
   }
 
   final useSeg =
-      hasValidMask && fgPixels >= _minForegroundPixels && fgGreenCount > 0;
+      hasValidMask && fgGreenCount >= _minForegroundPixels;
   if (req.requireSegmentation && !useSeg) {
     throw const SegmentationException(
       'Could not isolate enough usable rice grains. Move closer, use even lighting, and try again.',
