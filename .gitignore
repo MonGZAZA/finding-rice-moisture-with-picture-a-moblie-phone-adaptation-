@@ -58,7 +58,8 @@ macos/build/
 # Large PyTorch model weights (>100 MB GitHub file limit)
 assets/models/*.pt
 
-# Interrupted dataset downloads and local Python caches
+# Local source videos and interrupted dataset downloads
+/.segmentation-source/
 datasets/**/*.part
 datasets/**/*.tmp
 datasets/**/frames-*/
