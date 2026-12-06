@@ -99,14 +99,14 @@ packages/rice_segmentation/       Android/iOS Lite interpreter bridge
 assets/models/                   Deployable model and model card
 assets/images/                   App artwork and sample photos
 datasets/segmentation/raw/photos/ Original segmentation photos together
-datasets/segmentation/images/video_frames/ 703 JPEGs extracted every 30 frames
+datasets/segmentation/images/video_frames_17fps/ JPEGs sampled at 17 frames per second
 tools/                           Dataset import, frame extraction, and model audit
 test/                            Automated regression tests
 integration_test/                Actual-device model smoke test
 ```
 
-The [segmentation collection](datasets/segmentation/README.md) contains **777 images**: 74 original photos and 703 JPEGs extracted from 17 source
-videos. The videos remain on Drive. The manifests retain collection days and
+The [segmentation collection](datasets/segmentation/README.md) contains **12,009 images**: 74 original photos and 11,935 JPEGs sampled at
+**17 frames per second** from 17 source videos. The videos remain on Drive. The manifests retain collection days and
 source-video links for the extracted frames. The images are tracked with Git LFS
 outside Flutter assets.
 Masks, training code, and training split assignments are not included in that collection.
