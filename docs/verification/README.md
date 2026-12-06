@@ -4,8 +4,8 @@
 
 - Actual model SHA-256, size, Lite bytecode version, and forward inference in
   PyTorch Lite 1.13.1 on CPU; see [model_audit.json](model_audit.json).
-- Combined dataset paths preserve all 91 originals and 703 frames, their hashes,
-  source IDs, frame indices, and timestamps.
+- Dataset manifests record 74 original photos, 703 frames, and provenance for
+  the 17 source videos, including hashes, source IDs, frame indices, and timestamps.
 
 The CPU audit uses Pillow's bilinear resize. It tests the model/runtime contract;
 it is not a bit-for-bit substitute for the app's Dart image decoder/interpolator.

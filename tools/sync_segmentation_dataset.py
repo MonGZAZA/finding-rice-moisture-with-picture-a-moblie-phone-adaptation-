@@ -16,7 +16,11 @@ import urllib.request
 import gdown
 
 FOLDER_ID = "1OiMFgZN_q3j0Z2iFKm6Kd02dQSdumCNT"
-DATASET = Path(__file__).resolve().parents[1] / "datasets" / "segmentation"
+ROOT = Path(__file__).resolve().parents[1]
+DATASET = ROOT / "datasets" / "segmentation"
+VIDEO_CACHE = ROOT / ".segmentation-source" / "raw" / "videos"
+PHOTO_SUFFIXES = {".jpg", ".jpeg", ".heic"}
+VIDEO_SUFFIXES = {".mov", ".mp4"}
 
 
 def sha256(path):
@@ -87,27 +91,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
-    raw = DATASET / "raw"
-    raw.mkdir(parents=True, exist_ok=True)
+    photos = DATASET / "raw" / "photos"
     manifest_path = DATASET / "manifest.json"
     previous = {}
     if manifest_path.exists():
-        previous = {r["path"]: r for r in json.loads(manifest_path.read_text())["files"]}
-    files = gdown.download_folder(id=FOLDER_ID, output=str(raw), skip_download=True, quiet=True)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        previous = {r["path"]: r for r in manifest["files"] + manifest.get("source_videos", [])}
+    files = gdown.download_folder(id=FOLDER_ID, skip_download=True, quiet=True)
     if not files:
         raise RuntimeError("Drive returned no files; manifest was not changed")
 
-    destinations = [("videos" if Path(f.path).suffix.lower() in (".mov", ".mp4") else "photos", Path(f.path).name.lower()) for f in files]
+    files = [entry for entry in files if Path(entry.path).suffix.lower() in PHOTO_SUFFIXES | VIDEO_SUFFIXES]
+    if not files:
+        raise RuntimeError("Drive returned no supported media; manifest was not changed")
+    destinations = [(Path(f.path).suffix.lower() in VIDEO_SUFFIXES, Path(f.path).name.lower()) for f in files]
     if len(set(destinations)) != len(destinations):
         raise RuntimeError("Duplicate source filenames; resolve before importing")
 
     def download(entry):
         original = Path(entry.path)
-        kind = 'videos' if original.suffix.lower() in ('.mov', '.mp4') else 'photos'
-        dest = (raw / kind / original.name).resolve()
-        if not dest.is_relative_to(raw.resolve()):
+        directory = VIDEO_CACHE if original.suffix.lower() in VIDEO_SUFFIXES else photos
+        dest = (directory / original.name).resolve()
+        if not dest.is_relative_to(directory.resolve()):
             raise ValueError(f"Unsafe download path: {dest}")
-        rel = dest.relative_to(DATASET).as_posix()
+        rel = f"raw/{directory.name}/{original.name}"
         old = previous.get(rel)
         reusable = (old and dest.is_file() and dest.stat().st_size == old["bytes"]
                     and sha256(dest) == old["sha256"] and entry.id == old["drive_id"])
@@ -139,12 +146,14 @@ def main():
 
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
         records = sorted(pool.map(download, files), key=lambda r: r["path"])
+    photos = [r for r in records if r["path"].startswith("raw/photos/")]
+    source_videos = [r for r in records if r["path"].startswith("raw/videos/")]
     manifest = {"source_folder": f"https://drive.google.com/drive/folders/{FOLDER_ID}",
-                "description": "Combined raw photos and videos; source collection days retained as metadata.",
-                "file_count": len(records), "total_bytes": sum(r["bytes"] for r in records),
-                "files": records}
+                "description": "Original photos; source videos are listed separately for frame provenance.",
+                "file_count": len(photos), "total_bytes": sum(r["bytes"] for r in photos),
+                "files": photos, "source_videos": source_videos}
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"Complete: {len(records)} files, {manifest['total_bytes']} bytes", flush=True)
+    print(f"Complete: {len(photos)} original photos and {len(source_videos)} cached videos", flush=True)
 
 
 if __name__ == "__main__":

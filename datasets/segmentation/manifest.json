@@ -1,8 +1,8 @@
 {
   "source_folder": "https://drive.google.com/drive/folders/1OiMFgZN_q3j0Z2iFKm6Kd02dQSdumCNT",
-  "description": "Combined raw photos and videos; source collection days retained as metadata.",
-  "file_count": 91,
-  "total_bytes": 1766633002,
+  "description": "Original photos; source videos are listed separately for frame provenance.",
+  "file_count": 74,
+  "total_bytes": 177775504,
   "files": [
     {
       "path": "raw/photos/IMG20250722171207.jpg",
@@ -595,7 +595,9 @@
       "source_url": "https://drive.google.com/file/d/1ff7ijDEmtQPkPa9opoVqImkKDKk4Bs-Q/view",
       "bytes": 459674,
       "sha256": "ae1a8ba10031f9dceb6fa934a14f6e1a6166634653b58559ca73b240bf016ce6"
-    },
+    }
+  ],
+  "source_videos": [
     {
       "path": "raw/videos/IMG_0002.mov",
       "source_day": "Day1",

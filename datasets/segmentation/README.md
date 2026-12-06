@@ -1,24 +1,23 @@
 # Segmentation image collection
 
 Original media comes from the project's [Drive Segment folder](https://drive.google.com/drive/folders/1OiMFgZN_q3j0Z2iFKm6Kd02dQSdumCNT).
-All photos are together, all source videos are together, and all extracted images
-are together. The original collection days are retained as `source_day` metadata;
-they do not create folders or evaluation splits.
+The repository contains 74 original photos and 703 extracted JPEGs. The 17 source
+videos stay on Drive. Original collection days are recorded as `source_day` metadata.
 
 ```text
 segmentation/
 ├── README.md
-├── manifest.json               # Original IDs, URLs, source days, sizes, SHA-256
+├── manifest.json               # Photo inventory and source-video provenance
 ├── frames_manifest.json        # Video, frame number, timestamp, sizes, SHA-256
 ├── raw/
-│   ├── photos/                 # 62 HEIC + 12 JPEG originals
-│   └── videos/                 # 11 MOV + 6 MP4 originals
+│   └── photos/                 # 62 HEIC + 12 JPEG originals
 └── images/
     └── video_frames/           # 703 JPEGs, together in one folder
 ```
 
-The original 91 files occupy 1,766,633,002 bytes; the 703 JPEG frames occupy
-427,014,054 bytes. Media is tracked with Git LFS and is not packaged with the app.
+All 777 images are tracked with Git LFS and kept outside the app bundle.
+The `source_videos` entries in `manifest.json` provide the Drive links, original
+filenames, and checksums. Each frame references one of these entries.
 
 ## Extracted images
 
@@ -43,8 +42,10 @@ python tools/sync_segmentation_dataset.py
 python tools/extract_segmentation_frames.py --every 30
 ```
 
-Install FFmpeg and ffprobe before extraction. Run these commands from the repository
-root. The importer verifies existing files against the previous manifest before
+Run these commands from the repository root. Install FFmpeg and ffprobe for
+extraction. The importer caches source videos in the ignored
+`.segmentation-source/raw/videos/` directory. If you already have the original videos,
+pass their directory to the extractor with `--video-dir`. The importer verifies existing files against the previous manifest before
 reusing them. It rejects duplicate photo/video filenames rather than overwriting
 unrelated sources. Extraction reuses unchanged outputs with matching checksums,
 checks frame counts, and rejects colliding video stems. Refreshes do not delete

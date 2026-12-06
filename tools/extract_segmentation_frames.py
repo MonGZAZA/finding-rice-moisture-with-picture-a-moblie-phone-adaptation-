@@ -6,10 +6,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from sync_segmentation_dataset import DATASET, sha256
+from sync_segmentation_dataset import DATASET, VIDEO_CACHE, sha256
 
 
-def extract_video(source, output_dir, every, ffmpeg="ffmpeg", ffprobe="ffprobe"):
+def extract_video(source, source_path, source_hash, output_dir, every, ffmpeg, ffprobe):
     output_dir.mkdir(parents=True, exist_ok=True)
     info = json.loads(subprocess.check_output([
         ffprobe, "-v", "error", "-select_streams", "v:0", "-show_frames",
@@ -19,7 +19,6 @@ def extract_video(source, output_dir, every, ffmpeg="ffmpeg", ffprobe="ffprobe")
     selected = list(range(0, len(frames), every))
     if not selected:
         raise RuntimeError(f"No decoded video frames: {source}")
-    source_hash = sha256(source)
     records = []
     with tempfile.TemporaryDirectory(prefix="frames-", dir=output_dir.parent) as tmp:
         pattern = str(Path(tmp) / "%06d.jpg")
@@ -37,7 +36,7 @@ def extract_video(source, output_dir, every, ffmpeg="ffmpeg", ffprobe="ffprobe")
             timestamp = frames[index].get("best_effort_timestamp_time")
             records.append({
                 "path": dest.relative_to(DATASET).as_posix(),
-                "source_video": source.relative_to(DATASET).as_posix(),
+                "source_video": source_path,
                 "source_sha256": source_hash,
                 "frame_index": index,
                 "timestamp_seconds": float(timestamp) if timestamp is not None else None,
@@ -50,6 +49,8 @@ def extract_video(source, output_dir, every, ffmpeg="ffmpeg", ffprobe="ffprobe")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--every", type=int, default=30, help="Decoded-frame interval (default: 30)")
+    parser.add_argument("--video-dir", type=Path, default=VIDEO_CACHE,
+                        help="Directory containing the original source videos")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--ffprobe", default="ffprobe")
     args = parser.parse_args()
@@ -65,15 +66,14 @@ def main():
             for image in previous["files"]:
                 cached.setdefault(image["source_video"], []).append(image)
     records = []
-    videos = [r for r in source_manifest["files"] if Path(r["path"]).suffix.lower() in (".mov", ".mp4")]
+    videos = source_manifest["source_videos"]
     stems = [Path(r['path']).stem.lower() for r in videos]
     if len(stems) != len(set(stems)):
         raise RuntimeError('Video stems must be unique before extracting into the shared folder')
     for record in videos:
-        source = DATASET / record["path"]
+        source = args.video_dir / Path(record["path"]).name
         if sha256(source) != record["sha256"]:
             raise RuntimeError(f"Source checksum mismatch: {source}")
-        relative = source.relative_to(DATASET / "raw")
         output_dir = DATASET / "images" / "video_frames"
         existing = cached.get(record["path"], [])
         reusable = bool(existing) and all(
@@ -82,11 +82,14 @@ def main():
             and sha256(DATASET / image["path"]) == image["sha256"]
             for image in existing
         )
-        extracted = existing if reusable else extract_video(source, output_dir, args.every, args.ffmpeg, args.ffprobe)
+        extracted = existing if reusable else extract_video(
+            source, record["path"], record["sha256"], output_dir,
+            args.every, args.ffmpeg, args.ffprobe,
+        )
         for image in extracted:
             image['source_day'] = record.get('source_day')
         records.extend(extracted)
-        print(f"{relative}: {len(extracted)} images", flush=True)
+        print(f"{source.name}: {len(extracted)} images", flush=True)
     manifest = {
         "every_n_frames": args.every, "first_frame_index": 0,
         "ffmpeg_version": version,
