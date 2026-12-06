@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from PIL import Image
+
 from sync_segmentation_dataset import DATASET, VIDEO_CACHE, sha256
 
 
@@ -47,6 +49,18 @@ def extract_video(source, source_path, source_hash, output_dir, every, ffmpeg, f
     return records
 
 
+MAX_LONG_EDGE = 768
+JPEG_QUALITY = 80
+
+
+def write_compact_jpeg(source, destination):
+    with Image.open(source) as image:
+        image.thumbnail(
+            (MAX_LONG_EDGE, MAX_LONG_EDGE), Image.Resampling.LANCZOS, reducing_gap=3
+        )
+        image.save(destination, "JPEG", quality=JPEG_QUALITY, optimize=True)
+
+
 def extract_fixed_rate(source, record, output_dir, fps, ffmpeg):
     """Sample on a fixed output grid starting at time zero."""
     samples = []
@@ -62,7 +76,9 @@ def extract_fixed_rate(source, record, output_dir, fps, ffmpeg):
         for image in sorted(Path(tmp).glob("*.jpg")):
             index = int(image.stem)
             dest = output_dir / f"{source.stem}_frame_{index:06d}.jpg"
-            image.replace(dest)
+            compressed = image.with_suffix(".compact")
+            write_compact_jpeg(image, compressed)
+            compressed.replace(dest)
             samples.append({
                 "path": dest.relative_to(DATASET).as_posix(),
                 "source_video": record["path"],
@@ -92,7 +108,12 @@ def main():
         parser.error("--fps, --every, and --workers must be positive")
     fps = (args.fps or 17) if args.every is None else None
     sampling_metadata = (
-        {"frames_per_second": fps, "first_sample_index": 0}
+        {
+            "frames_per_second": fps,
+            "first_sample_index": 0,
+            "max_long_edge_px": MAX_LONG_EDGE,
+            "jpeg_quality": JPEG_QUALITY,
+        }
         if fps is not None else {"every_n_frames": args.every, "first_frame_index": 0}
     )
     source_manifest = json.loads((DATASET / "manifest.json").read_text(encoding="utf-8"))

@@ -106,7 +106,8 @@ integration_test/                Actual-device model smoke test
 ```
 
 The [segmentation collection](datasets/segmentation/README.md) contains **12,009 images**: 74 original photos and 11,935 JPEGs sampled at
-**17 frames per second** from 17 source videos. The videos remain on Drive. The manifests retain collection days and
+**17 frames per second** from 17 source videos. Extracted JPEGs are capped at
+768 pixels on the long edge to reduce download size. The videos remain on Drive. The manifests retain collection days and
 source-video links for the extracted frames. The images are tracked with Git LFS
 outside Flutter assets.
 Masks, training code, and training split assignments are not included in that collection.

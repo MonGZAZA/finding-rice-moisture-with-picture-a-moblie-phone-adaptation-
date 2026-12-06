@@ -25,9 +25,11 @@ FFmpeg samples each source video on a fixed **17 fps** time grid starting at
 zero, with about **58.8 ms** between samples. Filenames such as
 `IMG_0002_frame_000030.jpg` identify the source video and zero-based output
 sample index. The manifest records the output timestamp and the source video
-hash. FFmpeg applies the
-source display rotation, keeps native resolution, strips copied metadata, and uses
-JPEG quality 2. The raw originals are preserved without conversion.
+hash. FFmpeg applies the source display rotation. The extractor preserves the full
+field of view and aspect ratio, caps the long edge at 768 pixels, and exports an
+optimized JPEG at quality 80. The images preserve natural changes in angle,
+lighting, and background across the source footage. The original photos retain
+their native resolution.
 
 These are unannotated source media and extracted frames. No foreground masks,
 training notebook, or train/validation/test assignments were supplied. Keep frames
@@ -51,7 +53,7 @@ reusing them. It rejects duplicate photo/video filenames rather than overwriting
 unrelated sources. Extraction reuses unchanged outputs with matching checksums,
 checks frame counts, and rejects colliding video stems. Refreshes do not delete
 files removed from Drive or frames produced with other sampling settings; use a clean
-checkout when changing intervals. JPEG bytes can vary across FFmpeg versions.
+checkout when changing intervals. JPEG bytes can vary across FFmpeg and Pillow versions.
 
 The moisture-labelled lightbox data remains in the separate
 [research repository](https://github.com/MonGZAZA/Rice-Moisture-Predict-via-Color).
