@@ -64,3 +64,8 @@ datasets/**/*.part
 datasets/**/*.tmp
 datasets/**/frames-*/
 **/__pycache__/
+
+# Large datasets and model weights (stored locally outside Git LFS)
+datasets/segmentation/
+assets/models/*.ptl
+
